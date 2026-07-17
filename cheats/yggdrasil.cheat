@@ -1,0 +1,59 @@
+% dendritic, network, yggdrasil
+
+# Peer public keys are pasted from a specific node or invite.
+# navi-ignore-suggestions: pubkey
+
+# Show this node's Yggdrasil address and key info
+sudo yggdrasilctl getself
+
+# List known peers and their state
+sudo yggdrasilctl getpeers
+
+# Look up node info for a specific public key
+sudo yggdrasilctl getnodeinfo key=<pubkey>
+
+# Find which inventory hostname maps to which Ygg address
+grep -r "ygg" /home/ash/flake/config/
+
+# Show private Yggdrasil service aliases rendered from config/ports.nix
+nix eval --json .#inventory.networks.privateYggdrasil.nodes.<node>.serviceAliases
+
+# Reach an inventory web service through its private Yggdrasil reverse proxy
+curl http://<service_name>.<node>.ygg
+
+# SSH to an inventory host through ranked LAN/Tailscale/Yggdrasil fallback
+cssh <node>
+
+# Show the routing table
+sudo yggdrasilctl getroutes
+
+# Show the multicast interfaces in use
+sudo yggdrasilctl getmulticastinterfaces
+
+# Add a peer at runtime (without editing inventory)
+sudo yggdrasilctl addpeer uri=<peer_uri>
+
+# Remove a runtime peer
+sudo yggdrasilctl removepeer uri=<peer_uri>
+
+# Show the private overlay daemon status
+systemctl status yggdrasil
+
+# Show the public peering sidecar status (separate service/interface)
+systemctl status yggdrasil-public-peering
+
+# Show the rendered public peering config
+cat /run/yggdrasil-public-peering/config.json
+
+# Generate a fresh keypair/config for manual inspection
+yggdrasil -genconf -json | jq .
+
+# Tail the private overlay daemon logs
+journalctl -u yggdrasil -f
+
+# Tail the public peering sidecar logs
+journalctl -u yggdrasil-public-peering -f
+
+$ peer_uri: printf '%s\n' "tls://" "tcp://" "quic://"
+$ node: nix eval --raw --apply 'nodes: builtins.concatStringsSep "\n" (builtins.attrNames nodes)' .#inventory.networks.privateYggdrasil.nodes 2>/dev/null
+$ service_name: nix eval --raw --apply 'services: builtins.concatStringsSep "\n" (builtins.attrNames services)' .#inventory.serviceRegistry.byService 2>/dev/null
