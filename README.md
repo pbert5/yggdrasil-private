@@ -10,7 +10,7 @@ overlay firewall policy.
 ## Main Effects
 
 - enables Yggdrasil only on hosts with matching node data
-- derives peer URIs from `config/canonical/networks.json`
+- derives peer URIs from `config/networks.json`
 - pins peer public keys in URIs when enrolled
 - populates `AllowedPublicKeys`
 - emits overlay host aliases when addresses are known
@@ -18,7 +18,7 @@ overlay firewall policy.
 
 ## Inventory Inputs
 
-- `config/canonical/networks.json`
+- `config/networks.json`
 - `inventory/private-yggdrasil-identities.nix`
 
 ## Important Notes
