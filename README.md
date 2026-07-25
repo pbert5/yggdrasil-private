@@ -18,8 +18,29 @@ overlay firewall policy.
 
 ## Inventory Inputs
 
-- `config/networks.json`
-- `inventory/private-yggdrasil-identities.nix`
+- A `site.networks.privateYggdrasil` attrset passed to the module.
+- A `hostName` module argument.
+- A `hostInventory` module argument with selected dendrites.
+
+In `flake-devbox`, those values are derived from `config/networks.json` and
+normalized inventory. Standalone consumers can pass the same shape directly via
+`specialArgs`.
+
+## Standalone Flake
+
+This directory is also an independently usable flake:
+
+```bash
+nix flake show
+nix flake check
+```
+
+Exports:
+
+- `nixosModules.default`
+- `nixosModules.yggdrasil-private`
+- `checks.<system>.eval`
+- `templates.default`
 
 ## Important Notes
 
@@ -29,5 +50,5 @@ overlay firewall policy.
 
 ## See Also
 
-- [`docs/repo-ops/private-overlay/README.md`](/home/ash/flake/docs/repo-ops/private-overlay/README.md)
-- [`docs/cluster-ops/bootstrap/enrollment/bootstrap-host.md`](/home/ash/flake/docs/cluster-ops/bootstrap/enrollment/bootstrap-host.md)
+- `docs/repo-ops/private-overlay/README.md` in the parent flake.
+- `docs/cluster-ops/bootstrap/enrollment/bootstrap-host.md` in the parent flake.

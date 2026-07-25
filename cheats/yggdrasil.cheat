@@ -13,7 +13,7 @@ sudo yggdrasilctl getpeers
 sudo yggdrasilctl getnodeinfo key=<pubkey>
 
 # Find which inventory hostname maps to which Ygg address
-grep -r "ygg" /home/ash/flake/config/
+grep -r "ygg" ./config/
 
 # Show private Yggdrasil service aliases rendered from config/ports.nix
 nix eval --json .#inventory.networks.privateYggdrasil.nodes.<node>.serviceAliases
