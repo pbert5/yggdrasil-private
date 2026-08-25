@@ -5,11 +5,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1787687922,
-        "narHash": "sha256-+eUwOBH/My4/xA0r/IhFXyDoqO1MZCpoAisOrUo1P4Q=",
+        "lastModified": 1787689229,
+        "narHash": "sha256-MyVormWAGASDfPELDgVpVilDun9UcWnP8sTNv8odkIk=",
         "owner": "pbert5",
         "repo": "arbor-network-manager",
-        "rev": "2ebc0af196182aa9b1e550405ed35ca9aa269ef6",
+        "rev": "3be9fc261587f89a6983a9fa6db60fad8cd34281",
         "type": "github"
       },
       "original": {
