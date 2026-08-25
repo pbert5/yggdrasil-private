@@ -2,6 +2,13 @@
 
 Inventory-driven private Yggdrasil mesh.
 
+For runtime convergence, set `site.networks.privateYggdrasil.networkManager`
+with `enable = true`, a Network Manager package, and a provider socket. In
+this mode committed private peer lists are not selected; accepted,
+generation-bound desired peers arrive through the provider socket. The public
+sidecar/bootstrap transport, persistent keys, key pinning, multicast discovery,
+and firewall separation remain intact. Discovery never grants Arbor trust.
+
 ## Purpose
 
 Builds the private Ygg overlay from repo inventory and applies the repo's

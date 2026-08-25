@@ -14,6 +14,11 @@ let
   defaults = privateYgg.defaults or { };
   nodes = privateYgg.nodes or { };
   hostNode = nodes.${hostName} or null;
+  networkManager = privateYgg.networkManager or { };
+  dynamicPeers = networkManager.enable or false;
+  networkManagerPackage = networkManager.package or null;
+  networkManagerSocket = networkManager.socket or "/run/arbor/ygg-provider.sock";
+  yggControlCommand = networkManager.controlCommand or "yggdrasilctl";
 
   defaultScheme = transport.scheme or "tls";
   defaultPort = transport.port or 14742;
@@ -40,7 +45,7 @@ let
   openListenerFirewall = transportFirewall.openListener or transport.openFirewall or false;
   firewallCheckReversePath = hostFirewall.checkReversePath or true;
 
-  peerHosts = if hostNode == null then [ ] else hostNode.peers or [ ];
+  peerHosts = if hostNode == null || dynamicPeers then [ ] else hostNode.peers or [ ];
   localRouterNetwork =
     if localRouter == null then null else localRouter.network or "publicYggdrasilPeering";
   localRouterNode =
@@ -297,6 +302,12 @@ in
         message = "Host '${hostName}' enables network/yggdrasil-private peer-source filtering on '${hostIfName}' but peers are missing inventory.networks.privateYggdrasil.nodes.<peer>.publicKey: ${lib.concatStringsSep ", " missingPeerPublicKeys}.";
       }
     ]
+    ++ lib.optionals dynamicPeers [
+      {
+        assertion = networkManagerPackage != null;
+        message = "Host '${hostName}' enables dynamic private Ygg peers but no Network Manager package was supplied.";
+      }
+    ]
   );
 
   services.yggdrasil = {
@@ -317,6 +328,25 @@ in
     after = [ "yggdrasil-public-peering.service" ];
     wants = [ "yggdrasil-public-peering.service" ];
     serviceConfig.SupplementaryGroups = [ localRouterPeerGroup ];
+  };
+
+  systemd.services.yggdrasil-network-provider = lib.mkIf (hostNode != null && dynamicPeers) {
+    description = "Arbor Network Manager Yggdrasil provider";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "yggdrasil.service" ];
+    requires = [ "yggdrasil.service" ];
+    serviceConfig = {
+      ExecStart = lib.escapeShellArgs [
+        "${networkManagerPackage}/bin/arbor-network-provider-ygg"
+        "--socket" networkManagerSocket
+        "--control-command" yggControlCommand
+      ];
+      RuntimeDirectory = "arbor";
+      Restart = "on-failure";
+      RestartSec = 2;
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+    };
   };
 
   systemd.services.yggdrasil-route-precedence = lib.mkIf hostHasOverlayInterface {

@@ -2,9 +2,10 @@
   description = "Inventory-driven private Yggdrasil NixOS module";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.arbor-network-manager.url = "github:pbert5/arbor-network-manager";
 
   outputs =
-    { self, nixpkgs }:
+    { self, nixpkgs, arbor-network-manager }:
     let
       systems = [
         "x86_64-linux"
@@ -77,6 +78,26 @@
                   inherit site;
                   hostName = "alpha";
                   hostInventory.dendrites = [ "network/yggdrasil-private" ];
+                  networkManagerPackage = arbor-network-manager.packages.${system}.default;
+                };
+                system.stateVersion = "26.05";
+              }
+            ];
+          };
+          dynamicEval = nixpkgs.lib.nixosSystem {
+            inherit system;
+            modules = [
+              module
+              {
+                _module.args = {
+                  site = lib.recursiveUpdate site {
+                    networks.privateYggdrasil.networkManager = {
+                      enable = true;
+                      package = arbor-network-manager.packages.${system}.default;
+                    };
+                  };
+                  hostName = "alpha";
+                  hostInventory.dendrites = [ "network/yggdrasil-private" ];
                 };
                 system.stateVersion = "26.05";
               }
@@ -87,6 +108,7 @@
           eval = pkgs.runCommand "yggdrasil-private-eval" { } ''
             test ${lib.escapeShellArg (builtins.toJSON eval.config.services.yggdrasil.enable)} = true
             test ${lib.escapeShellArg (builtins.elemAt eval.config.services.yggdrasil.settings.AllowedPublicKeys 0)} = beta-public-key
+            test ${lib.escapeShellArg (builtins.toJSON dynamicEval.config.systemd.services.yggdrasil-network-provider.enable)} = true
             touch "$out"
           '';
         }
