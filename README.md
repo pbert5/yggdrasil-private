@@ -28,8 +28,7 @@ listener or providing another authorized key. Outbound-only operation needs no
 inbound keys.
 
 Private multicast discovery is rejected: Yggdrasil multicast links bypass
-`AllowedPublicKeys`. A regular pinned private peer may still connect over a
-public Yggdrasil IPv6 address. The inbound list limits direct peers, not which
+`AllowedPublicKeys`. The inbound list limits direct peers, not which
 nodes can route traffic through admitted peers; service access requires the
 separate overlay firewall policy.
 
@@ -42,11 +41,22 @@ the host firewall. Therefore `localRouter` is rejected by default. Set
 `transport.localRouter.privateMesh = true` only after independently verifying
 that router and all its reachable peers are isolated from the public mesh; this
 declaration does not verify the remote topology. To migrate a public sidecar
-setup, remove `localRouter`, provide a distinct public underlay interface, and
-configure pinned private-to-private peers using their public Yggdrasil IPv6
-addresses. Do not connect those private daemons directly to the public router.
+setup, use a distinct public underlay interface and pinned private-to-private
+connections without directly peering the private daemons with a public router.
+The pinned Yggdrasil 0.5.13 daemon rejects outbound peer addresses in
+`200::/7`, so a direct peer URI over the public Yggdrasil IPv6 underlay does not
+work. An isolated test establishes a pinned TLS session through a local-only
+TCP relay to the remote underlay address. This module does not configure that
+relay or protect its route; a deployment must arrange both separately and
+ensure the underlay route cannot loop through the private interface.
 The module cannot prove that arbitrary static peer URIs or dynamic desired
 peers belong to an isolated mesh; their operator must enforce that boundary too.
+
+The optional `tests/isolated-underlay.sh` check requires unprivileged user and
+network namespaces, TUN, `ip`, `jq`, and `socat`. Set `YGG` to the pinned
+Yggdrasil package's `bin` directory and `SOCAT` to the socat executable. It
+uses only isolated namespaces and verifies both the direct-address rejection
+and a pinned private session over a loopback relay and simulated public underlay.
 
 ## Purpose
 
