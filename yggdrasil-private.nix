@@ -253,7 +253,23 @@ let
 
 in
 {
-  assertions = lib.optionals (hostNode != null && firewallEnforce) (
+  assertions = lib.optionals (hostNode != null && config.services.yggdrasil.enable) [
+    {
+      assertion = localRouter == null || (localRouter.privateMesh or false);
+      message = "Host '${hostName}' configures a local Yggdrasil router without declaring an isolated private mesh. Peer with private nodes over public Yggdrasil IPv6 instead, or set transport.localRouter.privateMesh = true only for an isolated router.";
+    }
+    {
+      assertion = config.services.yggdrasil.settings.MulticastInterfaces == [ ];
+      message = "Host '${hostName}' enables private Yggdrasil multicast discovery, which bypasses AllowedPublicKeys; disable multicast for private peer admission.";
+    }
+    {
+      assertion = config.services.yggdrasil.settings.Listen == [ ] || (
+        config.services.yggdrasil.settings.AllowedPublicKeys != [ ]
+        && builtins.all (key: builtins.isString key && builtins.match "[0-9a-fA-F]{64}" key != null) config.services.yggdrasil.settings.AllowedPublicKeys
+      );
+      message = "Host '${hostName}' enables a private Yggdrasil listener without a nonempty list of valid inbound public keys.";
+    }
+  ] ++ lib.optionals (hostNode != null && firewallEnforce) (
     [
       {
         assertion = config.networking.firewall.enable;
