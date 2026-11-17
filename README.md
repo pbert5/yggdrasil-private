@@ -59,3 +59,11 @@ Exports:
 
 - `docs/repo-ops/private-overlay/README.md` in the parent flake.
 - `docs/cluster-ops/bootstrap/enrollment/bootstrap-host.md` in the parent flake.
+
+When `firewall.overlay.restrictToPeerSources` is enabled, new overlay service
+connections must match both an approved source address and an entry in
+`allowedTCPPorts` or `allowedUDPPorts`. Empty source or port lists permit no
+new service connections. Globally opened ports do not bypass this policy on
+the overlay interface; established/related traffic and IPv6 control traffic
+remain available. The separate transport interface keeps its usual firewall
+rules. This source-restricted mode currently requires the iptables backend.
