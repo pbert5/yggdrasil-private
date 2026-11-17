@@ -242,14 +242,27 @@ let
       ""
     else
       let
-        acceptRule = sourceAddress: ''
-          ip6tables -w -I nixos-fw 1 -i ${lib.escapeShellArg hostIfName} -s ${lib.escapeShellArg sourceAddress} -j nixos-fw-accept
+        acceptRule = sourceAddress: protocol: port: ''
+          ip6tables -w -I nixos-fw 1 -i ${lib.escapeShellArg hostIfName} -s ${lib.escapeShellArg sourceAddress} -p ${protocol} --dport ${lib.escapeShellArg (toString port)} -j nixos-fw-accept
         '';
         dropRule = ''
           ip6tables -w -I nixos-fw 1 -i ${lib.escapeShellArg hostIfName} -j DROP
         '';
       in
-      dropRule + lib.concatMapStrings acceptRule hostOverlayAllowedSourceAddresses;
+      # Insertion at position 1 reverses this order. Match NixOS's
+      # established/related and ICMPv6 handling before filtering new services.
+      dropRule
+      + lib.concatMapStrings (
+        source:
+        lib.concatMapStrings (acceptRule source "tcp") hostOverlayAllowedTCPPorts
+        + lib.concatMapStrings (acceptRule source "udp") hostOverlayAllowedUDPPorts
+      ) hostOverlayAllowedSourceAddresses
+      + ''
+        ip6tables -w -I nixos-fw 1 -i ${lib.escapeShellArg hostIfName} -p icmpv6 -j nixos-fw-accept
+        ip6tables -w -I nixos-fw 1 -i ${lib.escapeShellArg hostIfName} -p icmpv6 --icmpv6-type 139 -j DROP
+        ip6tables -w -I nixos-fw 1 -i ${lib.escapeShellArg hostIfName} -p icmpv6 --icmpv6-type redirect -j DROP
+        ip6tables -w -I nixos-fw 1 -i ${lib.escapeShellArg hostIfName} -m conntrack --ctstate ESTABLISHED,RELATED -j nixos-fw-accept
+      '';
 
 in
 {
@@ -338,8 +351,10 @@ in
     serviceConfig = {
       ExecStart = lib.escapeShellArgs [
         "${networkManagerPackage}/bin/arbor-network-provider-ygg"
-        "--socket" networkManagerSocket
-        "--control-command" yggControlCommand
+        "--socket"
+        networkManagerSocket
+        "--control-command"
+        yggControlCommand
       ];
       RuntimeDirectory = "arbor";
       Restart = "on-failure";

@@ -111,6 +111,7 @@
             test ${lib.escapeShellArg (builtins.toJSON dynamicEval.config.systemd.services.yggdrasil-network-provider.enable)} = true
             touch "$out"
           '';
+          overlay-firewall = import ./tests/overlay-firewall.nix { inherit pkgs module; };
         }
       );
 
