@@ -253,80 +253,78 @@ let
 
 in
 {
-  assertions =
-    lib.optionals (hostNode != null && config.services.yggdrasil.enable) [
+  assertions = lib.optionals (hostNode != null && config.services.yggdrasil.enable) [
+    {
+      assertion = localRouter == null || (localRouter.privateMesh or false);
+      message = "Host '${hostName}' configures a local Yggdrasil router without declaring an isolated private mesh. Peer with private nodes over public Yggdrasil IPv6 instead, or set transport.localRouter.privateMesh = true only for an isolated router.";
+    }
+    {
+      assertion = config.services.yggdrasil.settings.MulticastInterfaces == [ ];
+      message = "Host '${hostName}' enables private Yggdrasil multicast discovery, which bypasses AllowedPublicKeys; disable multicast for private peer admission.";
+    }
+    {
+      assertion = config.services.yggdrasil.settings.Listen == [ ] || (
+        config.services.yggdrasil.settings.AllowedPublicKeys != [ ]
+        && builtins.all (key: builtins.isString key && builtins.match "[0-9a-fA-F]{64}" key != null) config.services.yggdrasil.settings.AllowedPublicKeys
+      );
+      message = "Host '${hostName}' enables a private Yggdrasil listener without a nonempty list of valid inbound public keys.";
+    }
+  ] ++ lib.optionals (hostNode != null && firewallEnforce) (
+    [
       {
-        assertion = config.services.yggdrasil.settings.MulticastInterfaces == [ ];
-        message = "Host '${hostName}' enables private Yggdrasil multicast discovery, which bypasses AllowedPublicKeys; disable multicast for private peer admission.";
-      }
-      {
-        assertion =
-          config.services.yggdrasil.settings.Listen == [ ]
-          || (
-            config.services.yggdrasil.settings.AllowedPublicKeys != [ ]
-            && builtins.all (
-              key: builtins.isString key && builtins.match "[0-9a-fA-F]{64}" key != null
-            ) config.services.yggdrasil.settings.AllowedPublicKeys
-          );
-        message = "Host '${hostName}' enables a private Yggdrasil listener without a nonempty list of valid inbound public keys.";
+        assertion = config.networking.firewall.enable;
+        message = "Host '${hostName}' enables network/yggdrasil-private but disables networking.firewall.enable; Yggdrasil overlay traffic is routable and must be protected by the host firewall.";
       }
     ]
-    ++ lib.optionals (hostNode != null && firewallEnforce) (
-      [
-        {
-          assertion = config.networking.firewall.enable;
-          message = "Host '${hostName}' enables network/yggdrasil-private but disables networking.firewall.enable; Yggdrasil overlay traffic is routable and must be protected by the host firewall.";
-        }
-      ]
-      ++ lib.optionals hostHasOverlayInterface [
-        {
-          assertion = !(builtins.elem hostIfName hostTrustedInterfaces);
-          message = "Host '${hostName}' enables network/yggdrasil-private but trusts firewall interface '${hostIfName}', which would bypass overlay service filtering.";
-        }
-      ]
-      ++ lib.optionals (localRouter != null) [
-        {
-          assertion = localRouterPublicKey != null;
-          message = "Host '${hostName}' configures a local public Yggdrasil router but ${localRouterNetwork}.nodes.${hostName}.publicKey is missing.";
-        }
-      ]
-      ++ lib.optionals (hostMulticastEnabled && firewallEnforce) [
-        {
-          assertion = hostMulticastFirewallInterfaces != [ ];
-          message = "Host '${hostName}' enables private Yggdrasil multicast discovery without declaring multicastFirewallInterfaces.";
-        }
-        {
-          assertion = hostMulticastPorts != [ ];
-          message = "Host '${hostName}' enables private Yggdrasil multicast discovery without a fixed positive Port; interface-scoped firewall rules require a stable listener port.";
-        }
-      ]
-      ++ lib.optionals hostShouldOpenListenerFirewall [
-        {
-          assertion = !(builtins.elem firewallInterface hostTrustedInterfaces);
-          message = "Host '${hostName}' enables a private Yggdrasil listener on '${firewallInterface}' but also marks that interface as trusted, bypassing listener port filtering.";
-        }
-      ]
-      ++ lib.optionals (hostHasOverlayInterface && hostOverlayRestrictToPeerSources) [
-        {
-          assertion = firewallBackend == "iptables";
-          message = "Host '${hostName}' enables network/yggdrasil-private peer-source filtering on '${hostIfName}', but the current firewall backend '${firewallBackend}' is not yet supported for that mode.";
-        }
-        {
-          assertion = missingPeerAddresses == [ ];
-          message = "Host '${hostName}' enables network/yggdrasil-private peer-source filtering on '${hostIfName}' but peers are missing inventory.networks.privateYggdrasil.nodes.<peer>.address: ${lib.concatStringsSep ", " missingPeerAddresses}.";
-        }
-        {
-          assertion = missingPeerPublicKeys == [ ];
-          message = "Host '${hostName}' enables network/yggdrasil-private peer-source filtering on '${hostIfName}' but peers are missing inventory.networks.privateYggdrasil.nodes.<peer>.publicKey: ${lib.concatStringsSep ", " missingPeerPublicKeys}.";
-        }
-      ]
-      ++ lib.optionals dynamicPeers [
-        {
-          assertion = networkManagerPackage != null;
-          message = "Host '${hostName}' enables dynamic private Ygg peers but no Network Manager package was supplied.";
-        }
-      ]
-    );
+    ++ lib.optionals hostHasOverlayInterface [
+      {
+        assertion = !(builtins.elem hostIfName hostTrustedInterfaces);
+        message = "Host '${hostName}' enables network/yggdrasil-private but trusts firewall interface '${hostIfName}', which would bypass overlay service filtering.";
+      }
+    ]
+    ++ lib.optionals (localRouter != null) [
+      {
+        assertion = localRouterPublicKey != null;
+        message = "Host '${hostName}' configures a local public Yggdrasil router but ${localRouterNetwork}.nodes.${hostName}.publicKey is missing.";
+      }
+    ]
+    ++ lib.optionals (hostMulticastEnabled && firewallEnforce) [
+      {
+        assertion = hostMulticastFirewallInterfaces != [ ];
+        message = "Host '${hostName}' enables private Yggdrasil multicast discovery without declaring multicastFirewallInterfaces.";
+      }
+      {
+        assertion = hostMulticastPorts != [ ];
+        message = "Host '${hostName}' enables private Yggdrasil multicast discovery without a fixed positive Port; interface-scoped firewall rules require a stable listener port.";
+      }
+    ]
+    ++ lib.optionals hostShouldOpenListenerFirewall [
+      {
+        assertion = !(builtins.elem firewallInterface hostTrustedInterfaces);
+        message = "Host '${hostName}' enables a private Yggdrasil listener on '${firewallInterface}' but also marks that interface as trusted, bypassing listener port filtering.";
+      }
+    ]
+    ++ lib.optionals (hostHasOverlayInterface && hostOverlayRestrictToPeerSources) [
+      {
+        assertion = firewallBackend == "iptables";
+        message = "Host '${hostName}' enables network/yggdrasil-private peer-source filtering on '${hostIfName}', but the current firewall backend '${firewallBackend}' is not yet supported for that mode.";
+      }
+      {
+        assertion = missingPeerAddresses == [ ];
+        message = "Host '${hostName}' enables network/yggdrasil-private peer-source filtering on '${hostIfName}' but peers are missing inventory.networks.privateYggdrasil.nodes.<peer>.address: ${lib.concatStringsSep ", " missingPeerAddresses}.";
+      }
+      {
+        assertion = missingPeerPublicKeys == [ ];
+        message = "Host '${hostName}' enables network/yggdrasil-private peer-source filtering on '${hostIfName}' but peers are missing inventory.networks.privateYggdrasil.nodes.<peer>.publicKey: ${lib.concatStringsSep ", " missingPeerPublicKeys}.";
+      }
+    ]
+    ++ lib.optionals dynamicPeers [
+      {
+        assertion = networkManagerPackage != null;
+        message = "Host '${hostName}' enables dynamic private Ygg peers but no Network Manager package was supplied.";
+      }
+    ]
+  );
 
   services.yggdrasil = {
     enable = hostNode != null;
@@ -356,10 +354,8 @@ in
     serviceConfig = {
       ExecStart = lib.escapeShellArgs [
         "${networkManagerPackage}/bin/arbor-network-provider-ygg"
-        "--socket"
-        networkManagerSocket
-        "--control-command"
-        yggControlCommand
+        "--socket" networkManagerSocket
+        "--control-command" yggControlCommand
       ];
       RuntimeDirectory = "arbor";
       Restart = "on-failure";

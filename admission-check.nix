@@ -14,6 +14,7 @@ let
       multicast ? [ ],
       dynamic ? false,
       peers ? [ ],
+      router ? null,
     }:
     (nixpkgs.lib.nixosSystem {
       inherit system;
@@ -25,6 +26,7 @@ let
             hostInventory = { };
             site.networks.privateYggdrasil = {
               firewall.enforce = false;
+              transport = lib.optionalAttrs (router != null) { localRouter = router; };
               networkManager = {
                 enable = dynamic;
                 package = pkgs.hello;
@@ -39,6 +41,7 @@ let
                 endpointHost = "[200:1234::1]";
               };
             };
+            site.networks.publicYggdrasilPeering.nodes.alpha.publicKey = key;
           };
           boot.isContainer = true;
           fileSystems."/" = {
@@ -83,6 +86,17 @@ let
       }
     ];
   };
+  publicRouter = mkHost {
+    router = {
+      uri = "unix:///run/public.sock";
+    };
+  };
+  privateRouter = mkHost {
+    router = {
+      uri = "unix:///run/private.sock";
+      privateMesh = true;
+    };
+  };
 in
 assert valid outbound;
 assert !(valid empty);
@@ -95,4 +109,6 @@ assert dynamicConfigured.services.yggdrasil.settings.AllowedPublicKeys == [ key 
 assert dynamicConfigured.services.yggdrasil.settings.Peers == [ ];
 assert !(valid malformed);
 assert !(valid multicast);
+assert !(valid publicRouter);
+assert valid privateRouter;
 pkgs.runCommand "private-admission-check" { } ''touch "$out"''

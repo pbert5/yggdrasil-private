@@ -5,18 +5,13 @@
   inputs.arbor-network-manager.url = "github:pbert5/arbor-network-manager";
 
   outputs =
-    {
-      self,
-      nixpkgs,
-      arbor-network-manager,
-    }:
+    { self, nixpkgs, arbor-network-manager }:
     let
       systems = [
         "x86_64-linux"
         "aarch64-linux"
       ];
-      eachSystem =
-        f:
+      eachSystem = f:
         builtins.listToAttrs (
           map (system: {
             name = system;
@@ -110,14 +105,7 @@
           };
         in
         {
-          admission = import ./admission-check.nix {
-            inherit
-              nixpkgs
-              pkgs
-              system
-              module
-              ;
-          };
+          admission = import ./admission-check.nix { inherit nixpkgs pkgs system module; };
           eval = pkgs.runCommand "yggdrasil-private-eval" { } ''
             test ${lib.escapeShellArg (builtins.toJSON eval.config.services.yggdrasil.enable)} = true
             test ${lib.escapeShellArg (builtins.elemAt eval.config.services.yggdrasil.settings.AllowedPublicKeys 0)} = beta-public-key

@@ -33,6 +33,21 @@ public Yggdrasil IPv6 address. The inbound list limits direct peers, not which
 nodes can route traffic through admitted peers; service access requires the
 separate overlay firewall policy.
 
+`transport.localRouter` directly peers this daemon with the local router. If
+that router also peers with public Yggdrasil nodes, the daemon joins the same
+routed mesh: the sidecar's `IfName = "none"`, local socket, and peer allowlist
+do not make this a private network. The inbound list only restricts direct
+connections; public nodes may reach this daemon through the sidecar, subject to
+the host firewall. Therefore `localRouter` is rejected by default. Set
+`transport.localRouter.privateMesh = true` only after independently verifying
+that router and all its reachable peers are isolated from the public mesh; this
+declaration does not verify the remote topology. To migrate a public sidecar
+setup, remove `localRouter`, provide a distinct public underlay interface, and
+configure pinned private-to-private peers using their public Yggdrasil IPv6
+addresses. Do not connect those private daemons directly to the public router.
+The module cannot prove that arbitrary static peer URIs or dynamic desired
+peers belong to an isolated mesh; their operator must enforce that boundary too.
+
 ## Purpose
 
 Builds the private Ygg overlay from repo inventory and applies the repo's
